@@ -20,7 +20,8 @@ export default function GameDetails() {
   if (error) return <Alert>{error}</Alert>;
   if (!game) return <Spinner />;
 
-  const hardest = [...game.questions].sort((a, b) => a.correctRate - b.correctRate)[0];
+  const hardestIndex = game.questions.reduce((best, q, i, arr) => (q.correctRate < arr[best].correctRate ? i : best), 0);
+  const hardest = game.questions[hardestIndex];
   const remove = async () => {
     if (!window.confirm('Видалити запис про цю гру?')) return;
     await api.del(`/games/${id}`);
@@ -44,7 +45,7 @@ export default function GameDetails() {
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Учасників" value={game.playersCount} />
         <StatCard label="Переможець" value={game.ranking[0]?.nickname || '—'} />
-        <StatCard label="Найскладніше питання" value={hardest ? percent(hardest.correctRate) : '—'} />
+        <StatCard label="Найскладніше питання" value={hardest ? `№${hardestIndex + 1} · ${percent(hardest.correctRate)}` : '—'} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">

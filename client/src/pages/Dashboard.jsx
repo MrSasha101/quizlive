@@ -5,8 +5,13 @@ import Button from '../components/Button.jsx';
 import { Alert, EmptyState, Spinner } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
 import { formatDate } from '../lib/constants.js';
+import { hostSession } from '../lib/socket.js';
 
-const plural = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'питання' : 'питань');
+// «1 питання», «2–4 питання», «5+ питань» (з урахуванням 11–14)
+const plural = (n) => {
+  const d = n % 10, h = n % 100;
+  return d >= 1 && d <= 4 && !(h >= 11 && h <= 14) ? 'питання' : 'питань';
+};
 
 export default function Dashboard() {
   const [quizzes, setQuizzes] = useState(null);
@@ -62,7 +67,7 @@ export default function Dashboard() {
                 {q.questionsCount} {plural(q.questionsCount)} · змінено {formatDate(q.updatedAt)}
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => navigate(`/host/${q.id}`)}>▶ Запустити</Button>
+                <Button size="sm" onClick={() => { hostSession.clear(q.id); navigate(`/host/${q.id}`); }}>▶ Запустити</Button>
                 <Button size="sm" variant="secondary" to={`/quizzes/${q.id}/edit`}>Редагувати</Button>
                 <Button size="sm" variant="ghost" onClick={() => duplicate(q.id)}>Копія</Button>
                 <Button size="sm" variant="danger" onClick={() => remove(q)}>Видалити</Button>

@@ -11,7 +11,7 @@ import { emitAck, getSocket, playerSession } from '../lib/socket.js';
 export default function Play() {
   const navigate = useNavigate();
   const session = playerSession.get();
-  const [view, setView] = useState('CONNECTING'); // CONNECTING | LOBBY | QUESTION | ANSWERED | RESULT | FINISHED | ENDED
+  const [view, setView] = useState('CONNECTING'); // CONNECTING | LOBBY | QUESTION | ANSWERED | RESULT | WAITING | FINISHED | ENDED
   const [me, setMe] = useState({ nickname: session?.nickname, score: 0 });
   const [question, setQuestion] = useState(null);
   const [selected, setSelected] = useState(null);
@@ -32,8 +32,8 @@ export default function Play() {
           else if (s.state === 'QUESTION') {
             setQuestion({ ...s.question, startedAt: Date.now() - (s.question.timeLimit - s.question.remaining) * 1000 });
             setView(s.answered ? 'ANSWERED' : 'QUESTION');
-          } else if (s.state === 'FINISHED') setView('FINISHED');
-          else setView((v) => (v === 'CONNECTING' ? 'ANSWERED' : v));
+          } else if (s.state === 'FINISHED') { setRanking(s.ranking || []); setView('FINISHED'); playerSession.clear(); }
+          else setView((v) => (v === 'CONNECTING' ? 'WAITING' : v));
         })
         .catch((e) => { setMessage(e.message); setView('ENDED'); playerSession.clear(); });
 
@@ -113,6 +113,14 @@ export default function Play() {
             <h1 className="text-2xl font-extrabold">Відповідь прийнято</h1>
             <p className="text-white/75">Чекаємо на інших гравців…</p>
             {error && <Alert>{error}</Alert>}
+          </Center>
+        )}
+
+        {view === 'WAITING' && (
+          <Center>
+            <span className="h-10 w-10 animate-spin rounded-full border-4 border-white border-t-transparent" />
+            <h1 className="text-2xl font-extrabold">Ви знову в грі</h1>
+            <p className="text-white/75">Наступне питання з'явиться, щойно ведучий його покаже.</p>
           </Center>
         )}
 

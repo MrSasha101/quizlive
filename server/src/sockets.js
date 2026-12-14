@@ -55,13 +55,16 @@ export function registerSockets(io, { db, manager }) {
       const auth = verifyToken(token);
       const game = manager.require(pin);
       if (!auth || game.hostId !== auth.sub) throw new GameError('Немає доступу до цієї гри');
+      game.touch();
       Object.assign(session, { role: 'host', pin: game.pin, userId: auth.sub });
       socket.join([`game:${game.pin}`, `host:${game.pin}`]);
       return { snapshot: game.snapshot() };
     }));
 
     socket.on('host:start', handle(() => {
-      requireHost().start();
+      const game = requireHost();
+      game.touch();
+      game.start();
       return {};
     }));
 
@@ -91,6 +94,7 @@ export function registerSockets(io, { db, manager }) {
       const game = manager.require(pin);
       const playerId = crypto.randomUUID();
       const player = game.addPlayer(playerId, nickname);
+      game.touch();
       Object.assign(session, { role: 'player', pin: game.pin, playerId });
       socket.join([`game:${game.pin}`, `players:${game.pin}`, `player:${game.pin}:${playerId}`]);
       return { playerId, nickname: player.nickname, snapshot: game.snapshot(playerId) };
@@ -107,7 +111,9 @@ export function registerSockets(io, { db, manager }) {
 
     socket.on('player:answer', handle(({ option }) => {
       if (session.role !== 'player') throw new GameError('Ви не є учасником гри');
-      return manager.require(session.pin).submitAnswer(session.playerId, option);
+      const game = manager.require(session.pin);
+      game.touch();
+      return game.submitAnswer(session.playerId, option);
     }));
 
     socket.on('disconnect', () => {

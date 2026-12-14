@@ -7,7 +7,7 @@ import QuestionCard from '../components/QuestionCard.jsx';
 import Timer from '../components/Timer.jsx';
 import Leaderboard from '../components/Leaderboard.jsx';
 import { Alert, Logo, PinDisplay, Spinner } from '../components/ui.jsx';
-import { emitAck, getSocket } from '../lib/socket.js';
+import { emitAck, getSocket, hostSession } from '../lib/socket.js';
 import { tokenStore } from '../lib/api.js';
 
 export default function HostGame() {
@@ -29,17 +29,30 @@ export default function HostGame() {
     const token = tokenStore.get();
 
     const applySnapshot = (s) => {
-      setGame({ state: s.state, pin: s.pin, title: s.quizTitle });
+      setGame({ state: s.state, pin: s.pin, title: s.quizTitle, isLast: s.isLast });
       setPlayers(s.players || []);
+      setAnswersCount(s.answersCount || 0);
+      setReveal(s.reveal || null);
+      if (s.ranking) setRanking(s.ranking);
       if (s.question) setQuestion({ ...s.question, startedAt: Date.now() - (s.question.timeLimit - s.question.remaining) * 1000 });
     };
 
-    // Захист від подвійного створення гри у StrictMode
+    // Захист від подвійного створення гри у StrictMode.
+    // Якщо сторінку оновили посеред гри, повертаємося до тієї самої гри, а не створюємо нову.
     if (!created.current) {
       created.current = true;
-      emitAck('host:create', { token, quizId })
-        .then((res) => { pinRef.current = res.pin; applySnapshot(res.snapshot); })
-        .catch((e) => setError(e.message));
+      const create = () =>
+        emitAck('host:create', { token, quizId })
+          .then((res) => { pinRef.current = res.pin; hostSession.set(quizId, res.pin); applySnapshot(res.snapshot); })
+          .catch((e) => setError(e.message));
+      const savedPin = hostSession.get(quizId);
+      if (savedPin) {
+        emitAck('host:reconnect', { token, pin: savedPin })
+          .then((r) => { pinRef.current = savedPin; applySnapshot(r.snapshot); })
+          .catch(() => { hostSession.clear(quizId); create(); });
+      } else {
+        create();
+      }
     }
 
     const onReconnect = () => {
@@ -57,7 +70,7 @@ export default function HostGame() {
       'question:answers-count': (d) => setAnswersCount(d.count),
       'question:reveal': (r) => { setReveal(r); setGame((g) => ({ ...g, state: 'REVEAL' })); },
       leaderboard: (d) => { setRanking(d.ranking); setGame((g) => ({ ...g, state: 'LEADERBOARD', isLast: d.isLast })); },
-      'game:finished': (d) => { setRanking(d.ranking); setGame((g) => ({ ...g, state: 'FINISHED' })); },
+      'game:finished': (d) => { setRanking(d.ranking); setGame((g) => ({ ...g, state: 'FINISHED' })); hostSession.clear(quizId); },
     };
     Object.entries(handlers).forEach(([e, h]) => socket.on(e, h));
     return () => Object.entries(handlers).forEach(([e, h]) => socket.off(e, h));
@@ -72,6 +85,7 @@ export default function HostGame() {
   const closeGame = async () => {
     if (game.state !== 'FINISHED' && !window.confirm('Завершити гру достроково? Результати не збережуться.')) return;
     if (game.state !== 'FINISHED') await act('host:close');
+    hostSession.clear(quizId);
     navigate('/dashboard');
   };
 

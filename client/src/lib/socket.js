@@ -22,6 +22,15 @@ export function emitAck(event, data = {}, timeoutMs = 8000) {
   });
 }
 
+// PIN активної гри ведучого для кожної вікторини — щоб після оновлення сторінки
+// повернутися до тієї самої гри, а не створювати нову.
+const hostKey = (quizId) => `quizlive.host.${quizId}`;
+export const hostSession = {
+  get: (quizId) => { try { return sessionStorage.getItem(hostKey(quizId)); } catch { return null; } },
+  set: (quizId, pin) => { try { sessionStorage.setItem(hostKey(quizId), pin); } catch { /* ignore */ } },
+  clear: (quizId) => { try { sessionStorage.removeItem(hostKey(quizId)); } catch { /* ignore */ } },
+};
+
 // Збереження сесії гравця, щоб після перезавантаження сторінки повернутися в гру.
 const PLAYER_KEY = 'quizlive.player';
 export const playerSession = {

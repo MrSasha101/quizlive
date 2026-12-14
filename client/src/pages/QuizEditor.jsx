@@ -104,7 +104,7 @@ export default function QuizEditor() {
 
       <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
         {/* Список питань */}
-        <aside className="flex flex-col gap-2">
+        <aside className="flex min-w-0 flex-col gap-2">
           {quiz.questions.map((item, i) => (
             <div key={i} className={`card flex items-center gap-2 p-2 ${i === active ? 'ring-2 ring-brand-500' : ''}`}>
               <button type="button" onClick={() => setActive(i)} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-left">
@@ -121,8 +121,8 @@ export default function QuizEditor() {
         </aside>
 
         {/* Редагування питання */}
-        <section className="grid gap-6 xl:grid-cols-[1fr_360px]">
-          <div className="card flex flex-col gap-5 p-5">
+        <section className="grid min-w-0 gap-6 xl:grid-cols-[1fr_360px]">
+          <div className="card flex min-w-0 flex-col gap-5 p-5">
             <div>
               <label className="label" htmlFor="qtext">Питання {active + 1}</label>
               <textarea id="qtext" rows={2} maxLength={300} className="input resize-none" value={q.text} onChange={(e) => updateQuestion({ text: e.target.value })} placeholder="Введіть текст питання" />
@@ -135,7 +135,7 @@ export default function QuizEditor() {
                   <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white ${ANSWER_STYLES[oi].bg}`}>
                     <AnswerShape shape={ANSWER_STYLES[oi].shape} className="h-5 w-5" />
                   </span>
-                  <input className="input" maxLength={120} value={o.text} onChange={(e) => updateOption(oi, { text: e.target.value })} placeholder={`Варіант ${oi + 1}`} />
+                  <input className="input min-w-0" maxLength={120} value={o.text} onChange={(e) => updateOption(oi, { text: e.target.value })} placeholder={`Варіант ${oi + 1}`} />
                   <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-sm font-semibold">
                     <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={o.correct} onChange={(e) => updateOption(oi, { correct: e.target.checked })} />
                     <span className="hidden sm:inline">Правильна</span>
@@ -177,12 +177,12 @@ export default function QuizEditor() {
           </div>
 
           {/* Попередній перегляд */}
-          <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3">
             <span className="text-sm font-bold uppercase tracking-wide text-ink/45">Попередній перегляд</span>
             <div className="card flex flex-col gap-4 p-4">
               <QuestionCard index={active} total={quiz.questions.length} text={q.text} multiplier={q.multiplier} size="sm" />
               <div className="flex justify-center"><Timer seconds={q.timeLimit} running={false} size={64} onLight /></div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
                 {q.options.map((o, oi) => <AnswerButton key={oi} index={oi} text={o.text || '…'} reveal={o.correct ? true : null} compact />)}
               </div>
             </div>

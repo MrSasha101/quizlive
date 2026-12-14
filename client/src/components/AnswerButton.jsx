@@ -34,7 +34,7 @@ export default function AnswerButton({
       ].join(' ')}
     >
       <AnswerShape shape={style.shape} className={compact ? 'h-5 w-5 shrink-0' : 'h-8 w-8 shrink-0'} />
-      {text && <span className="flex-1 break-words">{text}</span>}
+      {text && <span className="min-w-0 flex-1 break-words">{text}</span>}
       {count !== null && <span className="rounded-lg bg-black/20 px-2.5 py-1 text-base tabular-nums">{count}</span>}
       {reveal === true && (
         <svg viewBox="0 0 24 24" className="h-7 w-7 shrink-0" fill="none" stroke="currentColor" strokeWidth="3" aria-label="Правильна відповідь">

@@ -126,3 +126,40 @@ test('валідація вікторини', () => {
   const noCorrect = validateQuiz({ title: 'А', questions: [{ text: 'П', options: [{ text: '1' }, { text: '2' }] }] });
   assert.ok(noCorrect.errors.some((e) => e.includes('правильну')));
 });
+
+test('вилучення останнього гравця, що не відповів, завершує питання', () => {
+  const { game } = makeGame();
+  game.addPlayer('a', 'Аня');
+  game.addPlayer('b', 'Богдан');
+  game.start();
+  game.submitAnswer('a', 1);
+  assert.equal(game.state, STATES.QUESTION);
+  game.removePlayer('b');
+  assert.equal(game.state, STATES.REVEAL);
+});
+
+test('знімок для ведучого відновлює показ відповіді та рейтинг', () => {
+  const { game } = makeGame();
+  game.addPlayer('a', 'Аня');
+  game.start();
+  game.submitAnswer('a', 1);
+  const s1 = game.snapshot();
+  assert.equal(s1.state, STATES.REVEAL);
+  assert.deepEqual(s1.reveal.correct, [1]);
+  assert.equal(s1.question.text, '2+2');
+  game.next();
+  const s2 = game.snapshot();
+  assert.equal(s2.ranking[0].nickname, 'Аня');
+  assert.equal(s2.isLast, false);
+  // гравцеві правильні відповіді не передаються
+  assert.equal(game.snapshot('a').reveal, undefined);
+});
+
+test('покинуті ігри прибираються з пам\'яті', async () => {
+  const { GameManager } = await import('../src/game/GameManager.js');
+  const m = new GameManager();
+  const g = m.create({ id: 'q', title: 'T', questions: quiz.questions }, 'h');
+  assert.equal(m.cleanup(1000, g.lastActivity + 500), 0);
+  assert.equal(m.cleanup(1000, g.lastActivity + 5000), 1);
+  assert.equal(m.activeCount(), 0);
+});

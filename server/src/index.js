@@ -60,6 +60,8 @@ export function createApp({ dataFile = DATA_FILE } = {}) {
   });
 
   registerSockets(io, { db, manager });
+  // Раз на 10 хвилин прибираємо покинуті ігри з пам'яті сервера.
+  setInterval(() => manager.cleanup(), 10 * 60 * 1000).unref();
   return { app, server, io, db, manager };
 }
 

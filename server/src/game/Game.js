@@ -41,6 +41,12 @@ export class Game {
     this.timer = null;
     this.startedAt = null;
     this.finishedAt = null;
+    this.lastReveal = null; // дані останнього показу відповіді (для відновлення екрана ведучого)
+    this.lastActivity = now();
+  }
+
+  touch() {
+    this.lastActivity = this.now();
   }
 
   get currentQuestion() {
@@ -71,8 +77,12 @@ export class Game {
 
   removePlayer(id) {
     const removed = this.players.delete(id);
-    if (removed) this.notify('lobby:players', this.publicPlayers(), 'host');
-    return removed;
+    if (!removed) return false;
+    this.currentAnswers.delete(id);
+    this.notify('lobby:players', this.publicPlayers(), 'host');
+    // Якщо вилучили останнього гравця, який ще не відповів, — питання закривається одразу.
+    if (this.state === STATES.QUESTION) this.checkAllAnswered();
+    return true;
   }
 
   setConnected(id, connected) {
@@ -214,12 +224,13 @@ export class Game {
       }, r.id);
     }
 
-    this.notify('question:reveal', {
+    this.lastReveal = {
       index: this.questionIndex,
       correct: [...correctSet],
       distribution,
       explanation: q.explanation || null,
-    }, 'host');
+    };
+    this.notify('question:reveal', this.lastReveal, 'host');
   }
 
   showLeaderboard() {
@@ -293,9 +304,15 @@ export class Game {
       base.me = p ? { nickname: p.nickname, score: p.score, streak: p.streak } : null;
       base.answered = this.currentAnswers.has(forPlayerId);
     } else {
+      // Для ведучого — усе, що потрібно, щоб відновити екран у будь-якому стані.
       base.players = this.publicPlayers();
+      base.answersCount = this.currentAnswers.size;
+      base.isLast = this.isLastQuestion;
+      if (this.state === STATES.REVEAL) base.reveal = this.lastReveal;
+      if (this.state === STATES.LEADERBOARD) base.ranking = this.ranking().slice(0, 10);
     }
-    if (this.state === STATES.QUESTION) {
+    if (this.state === STATES.FINISHED) base.ranking = this.ranking();
+    if (this.state === STATES.QUESTION || (this.state === STATES.REVEAL && !forPlayerId)) {
       const q = this.currentQuestion;
       base.question = {
         index: this.questionIndex,
