@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-[#f6f4fb] font-sans text-ink antialiased;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-black/5 bg-white shadow-sm;
+  }
+  .input {
+    @apply w-full rounded-xl border border-black/10 bg-white px-4 py-3 text-base outline-none transition
+           focus:border-brand-500 focus:ring-4 focus:ring-brand-100;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-semibold text-ink/80;
+  }
+  .stage {
+    background: radial-gradient(1200px 600px at 10% -10%, #8f73ff 0%, transparent 60%),
+      radial-gradient(900px 500px at 110% 110%, #ff6fa3 0%, transparent 55%), #2a1675;
+  }
+}

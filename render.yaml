@@ -1,0 +1,15 @@
+# Опис сервісу для хостингу Render (https://render.com), розгортання "Blueprint".
+services:
+  - type: web
+    name: quizlive
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm run setup
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: JWT_SECRET
+        generateValue: true
