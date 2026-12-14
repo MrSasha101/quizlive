@@ -8,6 +8,7 @@ import cors from 'cors';
 import { Server } from 'socket.io';
 
 import { JsonDB } from './storage/db.js';
+import { MongoStore } from './storage/mongo.js';
 import { GameManager } from './game/GameManager.js';
 import { authRouter } from './routes/auth.js';
 import { quizzesRouter } from './routes/quizzes.js';
@@ -21,8 +22,22 @@ const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, '..', 'data', 'd
 const CLIENT_DIST = path.join(__dirname, '..', '..', 'client', 'dist');
 const FINISHED_GAME_TTL_MS = 15 * 60 * 1000; // завершена гра зберігається в пам'яті 15 хв
 
-export function createApp({ dataFile = DATA_FILE } = {}) {
-  const db = new JsonDB(dataFile);
+// Вибір сховища: хмарна MongoDB, якщо задано MONGODB_URI, інакше — локальний JSON-файл.
+// Якщо база недоступна під час запуску, сервер не падає, а працює з файлом і пише про це в лог.
+export async function openStorage({ uri = process.env.MONGODB_URI, dataFile = DATA_FILE } = {}) {
+  if (uri) {
+    try {
+      const store = await MongoStore.connect(uri);
+      console.log('Сховище: MongoDB');
+      return { db: store, kind: 'mongodb' };
+    } catch (err) {
+      console.error(`Не вдалося підключитися до MongoDB (${err.message}). Використовую локальний файл.`);
+    }
+  }
+  return { db: new JsonDB(dataFile), kind: 'file' };
+}
+
+export function createApp({ db = new JsonDB(DATA_FILE), storage = 'file' } = {}) {
   if (seed(db)) console.log(`Створено демо-акаунт: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
 
   const app = express();
@@ -40,7 +55,7 @@ export function createApp({ dataFile = DATA_FILE } = {}) {
   app.use(cors());
   app.use(express.json({ limit: '1mb' }));
 
-  app.get('/api/health', (_req, res) => res.json({ status: 'ok', activeGames: manager.activeCount() }));
+  app.get('/api/health', (_req, res) => res.json({ status: 'ok', storage, activeGames: manager.activeCount() }));
   app.use('/api/auth', authRouter(db));
   app.use('/api/quizzes', quizzesRouter(db));
   app.use('/api/games', gamesRouter(db, manager));
@@ -66,6 +81,7 @@ export function createApp({ dataFile = DATA_FILE } = {}) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { server } = createApp();
+  const { db, kind } = await openStorage();
+  const { server } = createApp({ db, storage: kind });
   server.listen(PORT, () => console.log(`QuizLive працює на http://localhost:${PORT}`));
 }

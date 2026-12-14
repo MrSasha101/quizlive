@@ -1,0 +1,14 @@
+# Безкоштовний сервер Render «засинає» після 15 хв без запитів.
+# Цей сценарій раз на 10 хвилин звертається до сайту, щоб він завжди відповідав одразу.
+name: keep-alive
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping QuizLive
+        run: curl -fsS --retry 3 --retry-delay 20 --max-time 90 https://quizlive-a3ii.onrender.com/api/health

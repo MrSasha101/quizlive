@@ -13,3 +13,6 @@ services:
         value: 22
       - key: JWT_SECRET
         generateValue: true
+      # Рядок підключення до MongoDB Atlas задається вручну в налаштуваннях сервісу
+      - key: MONGODB_URI
+        sync: false
