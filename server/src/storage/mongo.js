@@ -41,11 +41,16 @@ export class MongoStore extends JsonDB {
     }
   }
 
-  // Запис у базу виконується у фоні; помилки логуються, а не ламають запит користувача.
-  track(promise) {
-    const p = Promise.resolve(promise)
+  // Запис у базу виконується у фоні, але строго по черзі: наступна операція
+  // починається лише після завершення попередньої. Інакше, наприклад, видалення
+  // могло б дійти до бази раніше за створення, і запис «воскрес» би.
+  // Помилки логуються, а не ламають запит користувача.
+  track(operation) {
+    const p = (this.queue || Promise.resolve())
+      .then(operation)
       .catch((err) => console.error('MongoDB write failed:', err.message))
       .finally(() => this.pending.delete(p));
+    this.queue = p;
     this.pending.add(p);
     return p;
   }
@@ -56,19 +61,23 @@ export class MongoStore extends JsonDB {
 
   insert(collection, doc) {
     const record = super.insert(collection, doc);
-    this.track(this.collections[collection].insertOne(toDoc(record)));
+    const saved = toDoc(structuredClone(record));
+    this.track(() => this.collections[collection].insertOne(saved));
     return record;
   }
 
   update(collection, id, patch) {
     const item = super.update(collection, id, patch);
-    if (item) this.track(this.collections[collection].replaceOne({ _id: id }, toDoc(item), { upsert: true }));
+    if (item) {
+      const doc = toDoc(structuredClone(item)); // знімок стану на момент зміни
+      this.track(() => this.collections[collection].replaceOne({ _id: id }, doc, { upsert: true }));
+    }
     return item;
   }
 
   remove(collection, id) {
     const removed = super.remove(collection, id);
-    if (removed) this.track(this.collections[collection].deleteOne({ _id: id }));
+    if (removed) this.track(() => this.collections[collection].deleteOne({ _id: id }));
     return removed;
   }
 

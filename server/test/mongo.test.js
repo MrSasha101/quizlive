@@ -56,3 +56,23 @@ test('помилка запису в базу не ламає роботу', asy
   console.error = orig;
   assert.equal(s.findOne('quizzes', (x) => x.id === q.id).title, 'X');
 });
+
+test('порядок записів зберігається навіть за різної затримки мережі', async () => {
+  // Колекція, у якій вставка «йде» довше за видалення й заміну.
+  const cols = fakeCollections();
+  const slow = (fn, ms) => (...a) => new Promise((r) => setTimeout(() => r(fn(...a)), ms));
+  for (const c of Object.values(cols)) {
+    c.insertOne = slow(c.insertOne, 30);
+    c.replaceOne = slow(c.replaceOne, 5);
+    c.deleteOne = slow(c.deleteOne, 1);
+  }
+  const s = new MongoStore(cols); await s.loadAll();
+  const gone = s.insert('quizzes', { title: 'тимчасова' });
+  s.remove('quizzes', gone.id);
+  const kept = s.insert('quizzes', { title: 'стара' });
+  s.update('quizzes', kept.id, { title: 'нова' });
+  await s.flush();
+  const r = new MongoStore(cols); await r.loadAll();
+  assert.equal(r.findOne('quizzes', (x) => x.id === gone.id), null, 'видалена вікторина повернулася');
+  assert.equal(r.findOne('quizzes', (x) => x.id === kept.id).title, 'нова');
+});
